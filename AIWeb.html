@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIWeb - Offline Qwen2.5 Edition</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --secondary: #8b5cf6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --header-height: 60px;
+            --console-width: 400px;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        [data-theme="dark"] {
+            --background: #0b1120;
+            --surface: #131c31;
+            --surface-elevated: #1c2842;
+            --surface-light: #253453;
+            --border: #2e4063;
+            --text: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-dim: #64748b;
+            --user-bubble: #1d4ed8;
+            --user-bubble-text: #ffffff;
+            --assistant-bubble: #1c2842;
+            --code-bg: #070c17;
+            --shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        [data-theme="light"] {
+            --background: #f1f5f9;
+            --surface: #ffffff;
+            --surface-elevated: #f8fafc;
+            --surface-light: #e2e8f0;
+            --border: #cbd5e1;
+            --text: #0f172a;
+            --text-secondary: #475569;
+            --text-dim: #64748b;
+            --user-bubble: #2563eb;
+            --user-bubble-text: #ffffff;
+            --assistant-bubble: #f8fafc;
+            --code-bg: #0f172a;
+            --shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--background);
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        svg { display: block; flex-shrink: 0; }
+
+        .header {
+            height: var(--header-height);
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1rem;
+            position: relative;
+            z-index: 100;
+            gap: 0.75rem;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+        .logo-wrap { display: flex; align-items: center; gap: 0.5rem; }
+
+        .app-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            white-space: nowrap;
+        }
+
+        .app-subtitle {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            padding: 0.15rem 0.45rem;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .header-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; }
+
+        .radial-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0 0.5rem;
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+        }
+
+        .radial-widget { display: flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; color: var(--text-secondary); }
+        .radial-svg { width: 34px; height: 34px; transform: rotate(-90deg); }
+        .radial-bg { fill: none; stroke: var(--surface-light); stroke-width: 3.5; }
+        .radial-progress { fill: none; stroke: var(--primary); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 0.35s ease; }
+        .radial-progress.mem { stroke: var(--secondary); }
+        .radial-meta { display: flex; flex-direction: column; line-height: 1.1; }
+        .radial-label { font-size: 0.6rem; font-weight: 600; text-transform: uppercase; color: var(--text-dim); }
+        .radial-value { font-size: 0.72rem; font-weight: 700; color: var(--text); font-family: var(--font-mono); }
+
+        .header-btn {
+            height: 34px;
+            padding: 0 0.65rem;
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .header-btn:hover { background: var(--surface-light); color: var(--text); }
+        .header-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .header-btn.icon-only { width: 34px; padding: 0; justify-content: center; }
+
+        .hover-dropdown { position: relative; }
+        .hover-dropdown:hover .dropdown-popover { opacity: 1; visibility: visible; transform: translateY(0); }
+
+        .dropdown-popover {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem;
+            min-width: 265px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-6px);
+            transition: all 0.2s ease;
+            z-index: 1000;
+            box-shadow: var(--shadow);
+        }
+
+        .popover-section-title {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-dim);
+            margin-bottom: 0.35rem;
+        }
+
+        .popover-divider { height: 1px; background: var(--border); margin: 0.55rem 0; }
+
+        .popover-action-btn {
+            width: 100%;
+            padding: 0.48rem 0.65rem;
+            border-radius: 8px;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-top: 0.35rem;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        [data-theme="light"] .popover-action-btn { color: #b91c1c; background: rgba(239, 68, 68, 0.08); }
+        .popover-action-btn:hover { background: var(--danger); color: #ffffff; border-color: var(--danger); }
+
+        .shortcut-row { display: flex; justify-content: space-between; align-items: center; padding: 0.28rem 0; font-size: 0.75rem; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+        .shortcut-row:last-child { border-bottom: none; }
+
+        kbd { font-family: var(--font-mono); font-size: 0.68rem; padding: 0.12rem 0.4rem; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 5px; color: var(--text); }
+
+        .detail-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.73rem; padding: 0.2rem 0; }
+        .detail-label { color: var(--text-dim); }
+        .detail-value { color: var(--text); font-weight: 600; font-family: var(--font-mono); }
+
+        .main-container { display: flex; height: calc(100vh - var(--header-height)); position: relative; }
+        .content { flex: 1; display: flex; flex-direction: column; min-width: 0; transition: margin-right 0.25s ease; }
+        .content.console-open { margin-right: var(--console-width); }
+
+        .chat-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 1.25rem; background: var(--surface-elevated); border-bottom: 1px solid var(--border); font-size: 0.75rem; gap: 0.75rem; flex-wrap: wrap; }
+        .toolbar-left { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .status-pill { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--text-secondary); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+        .status-dot.ready { background: var(--success); }
+        .status-dot.loading { background: var(--warning); animation: pulse 1s infinite; }
+        .status-dot.error { background: var(--danger); }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .chat-search-wrap { position: relative; display: inline-flex; align-items: center; }
+        .chat-search-input { height: 28px; width: 230px; background: var(--background); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 0 1.75rem 0 0.55rem; font-size: 0.74rem; outline: none; }
+        .chat-search-input:focus { border-color: var(--primary); }
+        .chat-search-clear { position: absolute; right: 5px; background: transparent; border: none; color: var(--text-dim); cursor: pointer; font-size: 0.75rem; line-height: 1; padding: 2px 4px; }
+        .chat-search-clear:hover { color: var(--text); }
+
+        .search-results-popover { position: absolute; top: calc(100% + 4px); left: 0; width: 340px; max-height: 240px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); z-index: 200; display: none; }
+        .search-results-popover.open { display: block; }
+        .search-result-item { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 0.73rem; }
+        .search-result-item:last-child { border-bottom: none; }
+        .search-result-item:hover { background: var(--surface-elevated); }
+        .search-result-q { font-weight: 600; color: var(--text); }
+        .search-result-meta { font-size: 0.65rem; color: var(--text-dim); margin-top: 0.15rem; }
+
+        .param-bar { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; }
+        .mini-param { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-secondary); font-size: 0.7rem; }
+        .mini-param input[type="range"] { width: 68px; accent-color: var(--primary); }
+        .mini-param span.val { font-family: var(--font-mono); font-weight: 700; color: var(--text); min-width: 28px; }
+
+        .chat-messages { flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+        .empty-state { margin: auto; text-align: center; max-width: 460px; color: var(--text-secondary); }
+        .empty-state h2 { font-size: 1.1rem; margin: 0.75rem 0 0.35rem; color: var(--text); }
+        .empty-state p { font-size: 0.82rem; line-height: 1.5; color: var(--text-dim); }
+
+        .message { display: flex; flex-direction: column; max-width: 84%; gap: 0.25rem; }
+        .message.user { align-self: flex-end; align-items: flex-end; }
+        .message.assistant { align-self: flex-start; align-items: flex-start; width: 100%; max-width: 84%; }
+        .message.hidden-by-filter { display: none; }
+
+        .message-bubble { padding: 0.8rem 1rem; border-radius: 14px; font-size: 0.88rem; line-height: 1.55; word-break: break-word; border: 1px solid var(--border); width: 100%; }
+        .message.user .message-bubble { background: var(--user-bubble); color: var(--user-bubble-text); border-color: transparent; border-bottom-right-radius: 4px; white-space: pre-wrap; width: auto; }
+        .message.assistant .message-bubble { background: var(--assistant-bubble); color: var(--text); border-bottom-left-radius: 4px; }
+
+        .thinking-indicator { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--text-secondary); font-style: italic; font-size: 0.84rem; }
+        .thinking-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); animation: pulse 0.9s infinite; }
+
+        .md-p { margin-bottom: 0.55rem; }
+        .md-p:last-child { margin-bottom: 0; }
+        .md-h { font-weight: 700; margin: 0.65rem 0 0.3rem; color: var(--text); }
+        .md-h1 { font-size: 1.15rem; }
+        .md-h2 { font-size: 1.03rem; }
+        .md-h3 { font-size: 0.94rem; }
+        .md-ul, .md-ol { margin: 0.35rem 0 0.55rem 1.35rem; }
+        .md-li { margin-bottom: 0.2rem; }
+        .md-inline-code { font-family: var(--font-mono); font-size: 0.8em; background: var(--surface-light); padding: 0.1rem 0.35rem; border-radius: 5px; }
+
+        .code-block-card { margin: 0.65rem 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
+        .code-block-header { display: flex; align-items: center; justify-content: space-between; padding: 0.4rem 0.65rem; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 0.72rem; }
+        .code-lang { font-family: var(--font-mono); font-weight: 700; color: var(--text-secondary); }
+        .code-tabs { display: flex; gap: 0.3rem; }
+        .code-tab-btn { padding: 0.2rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-elevated); color: var(--text-secondary); font-size: 0.68rem; font-weight: 600; cursor: pointer; }
+        .code-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .code-pre { padding: 0.75rem; overflow-x: auto; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.45; color: #e2e8f0; }
+        .code-preview-frame { width: 100%; min-height: 210px; border: none; background: #ffffff; display: block; }
+
+        .message-meta { display: flex; align-items: center; gap: 0.5rem; font-size: 0.68rem; color: var(--text-dim); padding: 0 0.25rem; }
+        .cached-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.38rem; border-radius: 999px; background: rgba(16, 185, 129, 0.15); color: var(--success); font-weight: 600; font-size: 0.64rem; }
+        .msg-action-btn { background: transparent; border: none; color: var(--text-dim); cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.68rem; padding: 0.1rem 0.25rem; border-radius: 5px; }
+        .msg-action-btn:hover { color: var(--primary); background: var(--surface-elevated); }
+        .msg-action-btn.delete-btn:hover { color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+
+        .chat-composer { padding: 0.9rem 1.25rem; background: var(--surface); border-top: 1px solid var(--border); display: flex; align-items: flex-end; gap: 0.6rem; }
+        .chat-input-wrap { flex: 1; }
+        .chat-input { width: 100%; min-height: 44px; max-height: 160px; background: var(--background); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 0.68rem 0.9rem; font-family: var(--font-sans); font-size: 0.88rem; line-height: 1.45; resize: none; outline: none; }
+        .chat-input:focus { border-color: var(--primary); }
+        .composer-actions { display: flex; align-items: center; gap: 0.45rem; }
+
+        .btn { height: 42px; padding: 0 0.95rem; border: none; border-radius: 10px; font-weight: 600; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.18s ease; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-secondary { background: var(--surface-elevated); color: var(--text-secondary); border: 1px solid var(--border); }
+        .btn-secondary:hover:not(:disabled) { background: var(--surface-light); color: var(--text); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .console { width: var(--console-width); background: var(--surface); border-left: 1px solid var(--border); position: absolute; right: 0; top: 0; height: 100%; transform: translateX(100%); transition: transform 0.25s ease; z-index: 60; display: flex; flex-direction: column; }
+        .console.open { transform: translateX(0); }
+        .console-header { padding: 0.8rem 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .console-title { font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; }
+        .console-controls { display: flex; gap: 0.35rem; }
+        .console-btn { padding: 0.25rem 0.5rem; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 6px; color: var(--text-secondary); font-size: 0.7rem; font-weight: 600; cursor: pointer; }
+        .console-btn:hover { background: var(--surface-light); color: var(--text); }
+
+        .console-body { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; padding: 0.85rem; overflow-y: auto; }
+        .progress-container { background: var(--background); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem; }
+        .progress-header { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 600; margin-bottom: 0.45rem; }
+        .progress-bar { height: 7px; background: var(--surface-light); border-radius: 999px; overflow: hidden; margin-bottom: 0.55rem; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); transition: width 0.25s ease; }
+        .progress-meta-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+        .progress-mini { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.35rem 0.4rem; text-align: center; }
+        .progress-mini-label { font-size: 0.6rem; color: var(--text-dim); }
+        .progress-mini-value { font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono); }
+
+        .logs-panel { background: var(--background); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; flex: 1; min-height: 160px; }
+        .logs-filter-bar { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.5rem 0.65rem; background: var(--surface-elevated); border-bottom: 1px solid var(--border); }
+        .log-filter-btn { padding: 0.16rem 0.45rem; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: 0.64rem; font-weight: 700; text-transform: uppercase; cursor: pointer; opacity: 0.55; }
+        .log-filter-btn.active { opacity: 1; border-color: currentColor; }
+        .log-filter-btn[data-level="all"] { color: var(--text); }
+        .log-filter-btn[data-level="info"] { color: var(--primary); }
+        .log-filter-btn[data-level="warn"] { color: var(--warning); }
+        .log-filter-btn[data-level="error"] { color: var(--danger); }
+        .log-filter-btn[data-level="success"] { color: var(--success); }
+        .log-filter-btn[data-level="debug"] { color: var(--secondary); }
+
+        .logs-list { flex: 1; overflow-y: auto; padding: 0.6rem 0.75rem; font-family: var(--font-mono); font-size: 0.69rem; line-height: 1.45; max-height: 360px; }
+        .log-entry { padding: 0.2rem 0; border-bottom: 1px solid rgba(100, 116, 139, 0.2); word-break: break-word; }
+        .log-entry.hidden { display: none; }
+        .log-time { color: var(--text-dim); margin-right: 0.35rem; }
+        .log-level { display: inline-block; padding: 0.05rem 0.3rem; border-radius: 4px; font-size: 0.6rem; font-weight: 700; margin-right: 0.35rem; }
+        .log-level.info { background: rgba(59, 130, 246, 0.2); color: var(--primary); }
+        .log-level.warn { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .log-level.error { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .log-level.success { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .log-level.debug { background: rgba(139, 92, 246, 0.2); color: var(--secondary); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-top: auto; }
+        .stat-card { background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.65rem; }
+        .stat-card-label { font-size: 0.6rem; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.15rem; }
+        .stat-card-value { font-size: 0.78rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        @media (max-width: 960px) { .app-subtitle, .radial-meta { display: none; } .chat-search-input { width: 150px; } }
+        @media (max-width: 700px) { .console { width: 100%; } .content.console-open { margin-right: 0; } .radial-group { display: none; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <div class="logo-wrap">
+                <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-label="AIWeb Logo">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#3b82f6"/>
+                            <stop offset="100%" stop-color="#8b5cf6"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#logoGrad)"/>
+                    <path d="M11 23L18 11L25 23" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="18" cy="11" r="2.2" fill="#FFFFFF"/>
+                    <circle cx="11" cy="23" r="2.2" fill="#FFFFFF"/>
+                    <circle cx="25" cy="23" r="2.2" fill="#FFFFFF"/>
+                    <line x1="13.5" y1="19.5" x2="22.5" y2="19.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <h1 class="app-title">AIWeb</h1>
+            </div>
+            <span class="app-subtitle">Qwen2.5 0.5B Offline</span>
+        </div>
+
+        <div class="header-right">
+            <div class="radial-group" title="Live Browser CPU Activity & JS Heap Memory">
+                <div class="radial-widget">
+                    <svg class="radial-svg" viewBox="0 0 36 36">
+                        <circle class="radial-bg" cx="18" cy="18" r="14"></circle>
+                        <circle id="cpu-radial-bar" class="radial-progress" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="87.96"></circle>
+                    </svg>
+                    <div class="radial-meta">
+                        <span class="radial-label">CPU</span>
+                        <span class="radial-value" id="cpu-radial-text">0%</span>
+                    </div>
+                </div>
+                <div class="radial-widget">
+                    <svg class="radial-svg" viewBox="0 0 36 36">
+                        <circle class="radial-bg" cx="18" cy="18" r="14"></circle>
+                        <circle id="mem-radial-bar" class="radial-progress mem" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="87.96"></circle>
+                    </svg>
+                    <div class="radial-meta">
+                        <span class="radial-label">MEM</span>
+                        <span class="radial-value" id="mem-radial-text">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <button id="theme-toggle" class="header-btn icon-only" title="Toggle Light / Dark Mode" aria-label="Toggle Theme">
+                <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
+
+            <div class="hover-dropdown">
+                <button class="header-btn" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2"/>
+                        <line x1="6" y1="8" x2="6" y2="8"/>
+                        <line x1="10" y1="8" x2="10" y2="8"/>
+                        <line x1="14" y1="8" x2="14" y2="8"/>
+                        <line x1="18" y1="8" x2="18" y2="8"/>
+                        <line x1="7" y1="16" x2="17" y2="16"/>
+                    </svg>
+                    <span>Shortcuts</span>
+                </button>
+                <div class="dropdown-popover">
+                    <div class="shortcut-row"><span>Send prompt</span><kbd>Enter</kbd></div>
+                    <div class="shortcut-row"><span>New line</span><kbd>Shift + Enter</kbd></div>
+                    <div class="shortcut-row"><span>Stop generation</span><kbd>Ctrl + .</kbd></div>
+                    <div class="shortcut-row"><span>Toggle console</span><kbd>Ctrl + L</kbd></div>
+                    <div class="shortcut-row"><span>Clear input</span><kbd>Ctrl + K</kbd></div>
+                </div>
+            </div>
+
+            <div class="hover-dropdown">
+                <button id="console-toggle" class="header-btn active" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 17 10 11 4 5"/>
+                        <line x1="12" y1="19" x2="20" y2="19"/>
+                    </svg>
+                    <span>Console</span>
+                </button>
+                <div class="dropdown-popover">
+                    <div class="popover-section-title">Inference Mode</div>
+                    <div class="detail-row"><span class="detail-label">Mode</span><span class="detail-value" id="mode-value">OFFLINE-READY</span></div>
+                    <div class="detail-row"><span class="detail-label">Status</span><span class="detail-value" id="status-value">Booting</span></div>
+                    <div class="detail-row"><span class="detail-label">Backend</span><span class="detail-value" id="backend-value">WebGPU</span></div>
+                    <div class="detail-row"><span class="detail-label">Model</span><span class="detail-value" id="model-value">Qwen2.5 0.5B</span></div>
+                    <div class="detail-row"><span class="detail-label">Speed</span><span class="detail-value" id="perf-value">-</span></div>
+                    <div class="detail-row"><span class="detail-label">Script Cache</span><span class="detail-value" id="script-cache-source">-</span></div>
+                    <div class="detail-row"><span class="detail-label">Device Tier</span><span class="detail-value" id="tier-value">-</span></div>
+                </div>
+            </div>
+
+            <div class="hover-dropdown">
+                <button id="settings-btn" class="header-btn" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                    <span>Settings</span>
+                </button>
+                <div class="dropdown-popover">
+                    <div class="popover-section-title">IndexedDB Storage</div>
+                    <div class="detail-row"><span class="detail-label">Chat Turns</span><span class="detail-value" id="settings-chat-count">0</span></div>
+                    <div class="detail-row"><span class="detail-label">Prompt Cache</span><span class="detail-value" id="settings-prompt-count">0</span></div>
+                    <div class="detail-row"><span class="detail-label">Cached Scripts</span><span class="detail-value" id="settings-script-count">0</span></div>
+                    <div class="popover-divider"></div>
+                    <button id="wipe-chat-btn" class="popover-action-btn" type="button"><span>Wipe chat table</span><span>chat</span></button>
+                    <button id="wipe-prompts-btn" class="popover-action-btn" type="button"><span>Wipe prompt table</span><span>prompts</span></button>
+                    <button id="wipe-scripts-btn" class="popover-action-btn" type="button"><span>Wipe script cache</span><span>scripts</span></button>
+                    <button id="wipe-both-btn" class="popover-action-btn" type="button"><span>Wipe chat &amp; prompt tables</span><span>both</span></button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <main id="content" class="content console-open">
+            <div class="chat-toolbar">
+                <div class="toolbar-left">
+                    <div class="status-pill">
+                        <div id="status-indicator" class="status-dot loading"></div>
+                        <span id="status-text">Auto-loading Qwen2.5 0.5B...</span>
+                    </div>
+                    <div class="chat-search-wrap">
+                        <input id="chat-search" class="chat-search-input" type="search" placeholder="Search previous queries..." autocomplete="off">
+                        <button id="chat-search-clear" class="chat-search-clear" type="button" title="Clear search">×</button>
+                        <div id="search-results" class="search-results-popover"></div>
+                    </div>
+                </div>
+                <div class="param-bar">
+                    <label class="mini-param">Temp <input type="range" id="temperature" min="0.0" max="1.5" step="0.1" value="0.3"><span class="val" id="temp-value">0.3</span></label>
+                    <label class="mini-param">Max Tok <input type="range" id="max-tokens" min="32" max="1024" step="32" value="256"><span class="val" id="tokens-value">256</span></label>
+                    <label class="mini-param">Top P <input type="range" id="top-p" min="0.1" max="1.0" step="0.05" value="0.9"><span class="val" id="topp-value">0.9</span></label>
+                    <label class="mini-param">Rep <input type="range" id="rep-penalty" min="1.0" max="1.5" step="0.05" value="1.05"><span class="val" id="rep-value">1.05</span></label>
+                </div>
+            </div>
+
+            <div id="chat-messages" class="chat-messages">
+                <div class="empty-state" id="empty-state">
+                    <svg width="48" height="48" viewBox="0 0 36 36" fill="none" style="margin: 0 auto;">
+                        <rect x="2" y="2" width="32" height="32" rx="9" fill="rgba(59,130,246,0.16)" stroke="#3b82f6" stroke-width="1.5"/>
+                        <path d="M11 23L18 11L25 23" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <line x1="13.5" y1="19.5" x2="22.5" y2="19.5" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <h2>AIWeb Offline Qwen2.5 0.5B</h2>
+                    <p>Caches remote CDN scripts in <code>AIWeb</code> IndexedDB for local module loading after first run, and auto-loads <strong>Qwen2.5-0.5B-Instruct-q4f16_1-MLC</strong>.</p>
+                </div>
+            </div>
+
+            <div class="chat-composer">
+                <div class="chat-input-wrap">
+                    <textarea id="input-text" class="chat-input" rows="1" placeholder="Ask Qwen2.5 anything... (Enter to send, Shift+Enter for newline)"></textarea>
+                </div>
+                <div class="composer-actions">
+                    <button id="clear-btn" class="btn btn-secondary" title="Clear chat view (keeps AIWeb prompt cache)">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                        </svg>
+                    </button>
+                    <button id="stop-btn" class="btn btn-danger" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                        <span>Stop</span>
+                    </button>
+                    <button id="generate-btn" class="btn btn-primary" disabled>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                        <span>Send</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <aside id="console" class="console open">
+            <div class="console-header">
+                <span class="console-title">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 17 10 11 4 5"/>
+                        <line x1="12" y1="19" x2="20" y2="19"/>
+                    </svg>
+                    Console &amp; Telemetry
+                </span>
+                <div class="console-controls">
+                    <button id="clear-console" class="console-btn">Clear</button>
+                    <button id="auto-scroll" class="console-btn">Auto↓</button>
+                </div>
+            </div>
+
+            <div class="console-body">
+                <div class="progress-container">
+                    <div class="progress-header">
+                        <span id="progress-label">Booting...</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="progress-meta-row">
+                        <div class="progress-mini"><div class="progress-mini-label">Speed</div><div id="progress-speed" class="progress-mini-value">-</div></div>
+                        <div class="progress-mini"><div class="progress-mini-label">Time</div><div id="progress-time" class="progress-mini-value">-</div></div>
+                        <div class="progress-mini"><div class="progress-mini-label">Cache</div><div id="progress-size" class="progress-mini-value">-</div></div>
+                    </div>
+                </div>
+
+                <div class="logs-panel">
+                    <div class="logs-filter-bar" id="log-filters">
+                        <button class="log-filter-btn active" data-level="all" type="button">All</button>
+                        <button class="log-filter-btn active" data-level="info" type="button">Info</button>
+                        <button class="log-filter-btn active" data-level="success" type="button">Success</button>
+                        <button class="log-filter-btn active" data-level="warn" type="button">Warn</button>
+                        <button class="log-filter-btn active" data-level="error" type="button">Error</button>
+                        <button class="log-filter-btn active" data-level="debug" type="button">Debug</button>
+                    </div>
+                    <div id="logs-list" class="logs-list"></div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-card-label">Model</div><div id="stat-model" class="stat-card-value">Qwen2.5 0.5B</div></div>
+                    <div class="stat-card"><div class="stat-card-label">Backend</div><div id="stat-backend" class="stat-card-value">WebGPU</div></div>
+                    <div class="stat-card"><div class="stat-card-label">License</div><div id="stat-type" class="stat-card-value">Apache 2.0</div></div>
+                    <div class="stat-card"><div class="stat-card-label">Generations</div><div id="stat-generations" class="stat-card-value">0</div></div>
+                    <div class="stat-card"><div class="stat-card-label">Avg Time</div><div id="stat-avg-time" class="stat-card-value">-</div></div>
+                    <div class="stat-card"><div class="stat-card-label">Cached Prompts</div><div id="stat-cached-prompts" class="stat-card-value">0</div></div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script type="module">
+        const SMALLEST_QWEN_MODEL = {
+            id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
+            name: 'Qwen2.5 0.5B Instruct (q4f16)',
+            sizeMB: 400
+        };
+        const WEBLLM_CDN_URL = 'https://esm.run/@mlc-ai/web-llm';
+
+        class AIWebDB {
+            constructor() {
+                this.dbName = 'AIWeb';
+                this.version = 6;
+                this.db = null;
+            }
+            async open() {
+                if (this.db) return this.db;
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open(this.dbName, this.version);
+                    req.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains('prompts')) db.createObjectStore('prompts', { keyPath: 'key' });
+                        if (!db.objectStoreNames.contains('chat')) db.createObjectStore('chat', { keyPath: 'id' });
+                        if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
+                        if (!db.objectStoreNames.contains('stats')) db.createObjectStore('stats', { keyPath: 'key' });
+                        if (!db.objectStoreNames.contains('scripts')) db.createObjectStore('scripts', { keyPath: 'url' });
+                    };
+                    req.onsuccess = (e) => { this.db = e.target.result; resolve(this.db); };
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async put(store, val) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readwrite');
+                    tx.objectStore(store).put(val);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async get(store, key) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readonly');
+                    const req = tx.objectStore(store).get(key);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async getAll(store) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readonly');
+                    const req = tx.objectStore(store).getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async delete(store, key) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readwrite');
+                    tx.objectStore(store).delete(key);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async clear(store) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readwrite');
+                    tx.objectStore(store).clear();
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            }
+            async count(store) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(store, 'readonly');
+                    const req = tx.objectStore(store).count();
+                    req.onsuccess = () => resolve(req.result || 0);
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            }
+        }
+
+        const aiWebDB = new AIWebDB();
+
+        // IndexedDB-backed remote script network cache for ESM modules
+        async function loadScriptModuleFromIndexedDB(url, visited = new Set()) {
+            if (visited.has(url)) return null;
+            visited.add(url);
+
+            const cached = await aiWebDB.get('scripts', url);
+            let sourceText = cached?.code || null;
+            let resolvedUrl = cached?.resolvedUrl || url;
+            let fromCache = Boolean(sourceText);
+
+            if (!sourceText) {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`Script fetch failed (${res.status}) for${url}`);
+                resolvedUrl = res.url || url;
+                sourceText = await res.text();
+
+                // Rewrite relative/root-relative static & dynamic imports so blob execution resolves them
+                const base = new URL(resolvedUrl);
+                sourceText = sourceText
+                    .replace(/((?:from|import)\s*["'])(\/[^"']*|\.[^"']*)(["'])/g, (_, pre, spec, post) => {
+                        return `${pre}${new URL(spec, base).href}${post}`; }) .replace(/(import\(\s*["'])(\/[^"']*\vert{}\.[^"']*)(["']\s*\))/g, (_, pre, spec, post) => { return `${pre}${new URL(spec, base).href}${post}`;
+                    });
+
+                await aiWebDB.put('scripts', {
+                    url,
+                    resolvedUrl,
+                    code: sourceText,
+                    bytes: sourceText.length,
+                    cachedAt: Date.now()
+                });
+            }
+
+            // Pre-cache direct ESM sub-modules referenced by full URLs
+            const depUrls = new Set();
+            for (const m of sourceText.matchAll(/(?:from|import\()\s*["'](https?:\/\/[^"']+)["']/g)) {
+                depUrls.add(m[1]);
+            }
+            for (const depUrl of depUrls) {
+                if (!visited.has(depUrl)) {
+                    const existing = await aiWebDB.get('scripts', depUrl);
+                    if (!existing) {
+                        fetch(depUrl)
+                            .then(r => r.ok ? r.text() : null)
+                            .then(code => code && aiWebDB.put('scripts', {
+                                url: depUrl,
+                                resolvedUrl: depUrl,
+                                code,
+                                bytes: code.length,
+                                cachedAt: Date.now()
+                            }))
+                            .catch(() => {});
+                    }
+                }
+            }
+
+            const blobUrl = URL.createObjectURL(new Blob([sourceText], { type: 'application/javascript' }));
+            try {
+                const mod = await import(/* @vite-ignore */ blobUrl);
+                return { mod, fromCache };
+            } finally {
+                URL.revokeObjectURL(blobUrl);
+            }
+        }
+
+        const app = {
+            engine: null,
+            webllm: null,
+            isGenerating: false,
+            stopRequested: false,
+            autoScroll: true,
+            totalGenerations: 0,
+            generationTimes: [],
+            activeLogLevels: new Set(['info', 'success', 'warn', 'error', 'debug']),
+            systemPrompt: 'You are a clear, concise, helpful offline assistant. Use Markdown and fenced code blocks when appropriate.'
+        };
+
+        const els = {
+            content: document.getElementById('content'),
+            console: document.getElementById('console'),
+            consoleToggle: document.getElementById('console-toggle'),
+            themeToggle: document.getElementById('theme-toggle'),
+            wipeChatBtn: document.getElementById('wipe-chat-btn'),
+            wipePromptsBtn: document.getElementById('wipe-prompts-btn'),
+            wipeScriptsBtn: document.getElementById('wipe-scripts-btn'),
+            wipeBothBtn: document.getElementById('wipe-both-btn'),
+            chatMessages: document.getElementById('chat-messages'),
+            emptyState: document.getElementById('empty-state'),
+            inputText: document.getElementById('input-text'),
+            generateBtn: document.getElementById('generate-btn'),
+            stopBtn: document.getElementById('stop-btn'),
+            clearBtn: document.getElementById('clear-btn'),
+            chatSearch: document.getElementById('chat-search'),
+            chatSearchClear: document.getElementById('chat-search-clear'),
+            searchResults: document.getElementById('search-results'),
+            statusIndicator: document.getElementById('status-indicator'),
+            statusText: document.getElementById('status-text'),
+            logsList: document.getElementById('logs-list'),
+            logFilters: document.getElementById('log-filters'),
+            temperature: document.getElementById('temperature'),
+            maxTokens: document.getElementById('max-tokens'),
+            topP: document.getElementById('top-p'),
+            repPenalty: document.getElementById('rep-penalty'),
+            tempValue: document.getElementById('temp-value'),
+            tokensValue: document.getElementById('tokens-value'),
+            toppValue: document.getElementById('topp-value'),
+            repValue: document.getElementById('rep-value'),
+            cpuBar: document.getElementById('cpu-radial-bar'),
+            cpuText: document.getElementById('cpu-radial-text'),
+            memBar: document.getElementById('mem-radial-bar'),
+            memText: document.getElementById('mem-radial-text')
+        };
+
+        function escHtml(s) {
+            return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        function scrollChatToBottom() {
+            els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        }
+
+        function log(level, msg) {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.dataset.level = level;
+            if (!app.activeLogLevels.has(level)) div.classList.add('hidden');
+            div.innerHTML = `<span class="log-time">${new Date().toLocaleTimeString()}</span><span class="log-level ${level}">${level.toUpperCase()}</span><span>${escHtml(msg)}</span>`; els.logsList.appendChild(div); if (app.autoScroll) els.logsList.scrollTop = els.logsList.scrollHeight; }  function setStatus(type, msg) { els.statusIndicator.className = `status-dot ${type}`;
+            els.statusText.textContent = msg;
+            document.getElementById('status-value').textContent = type.toUpperCase();
+            log(type === 'error' ? 'error' : type === 'loading' ? 'warn' : 'info', msg);
+        }
+
+        async function refreshStorageCounts() {
+            const [chatCount, promptCount, scriptCount] = await Promise.all([
+                aiWebDB.count('chat'),
+                aiWebDB.count('prompts'),
+                aiWebDB.count('scripts')
+            ]);
+            document.getElementById('stat-cached-prompts').textContent = promptCount;
+            document.getElementById('settings-chat-count').textContent = chatCount;
+            document.getElementById('settings-prompt-count').textContent = promptCount;
+            document.getElementById('settings-script-count').textContent = scriptCount;
+        }
+
+        function showEmptyStateIfNeeded() {
+            const hasMessages = els.chatMessages.querySelectorAll('.message').length > 0;
+            if (!hasMessages && els.emptyState) {
+                if (!els.chatMessages.contains(els.emptyState)) {
+                    els.chatMessages.appendChild(els.emptyState);
+                }
+                els.emptyState.style.display = 'block';
+            }
+        }
+
+        function applyLogFilters() {
+            const entries = els.logsList.querySelectorAll('.log-entry');
+            entries.forEach(entry => {
+                const lvl = entry.dataset.level;
+                entry.classList.toggle('hidden', !app.activeLogLevels.has(lvl));
+            });
+            els.logFilters.querySelectorAll('.log-filter-btn').forEach(btn => {
+                const lvl = btn.dataset.level;
+                if (lvl === 'all') {
+                    btn.classList.toggle('active', app.activeLogLevels.size === 5);
+                } else {
+                    btn.classList.toggle('active', app.activeLogLevels.has(lvl));
+                }
+            });
+        }
+
+        const memGB = navigator.deviceMemory || 4;
+        const cores = navigator.hardwareConcurrency || 4;
+        document.getElementById('tier-value').textContent = `${memGB}GB / ${cores}c`;
+
+        const CIRC = 2 * Math.PI * 14;
+        let lastTick = performance.now();
+        setInterval(() => {
+            const now = performance.now();
+            const drift = Math.max(0, (now - lastTick) - 1000);
+            lastTick = now;
+            const cpuPct = Math.min(100, Math.round((drift / 250) * 100 + (app.isGenerating ? 55 : 4)));
+            els.cpuText.textContent = `${cpuPct}\%`; els.cpuBar.style.strokeDashoffset = (CIRC * (1 - cpuPct / 100)).toFixed(2);  const memPct = performance.memory ? Math.min(100, Math.round((performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit) * 100)) : 0; els.memText.textContent = performance.memory ? `${memPct}%` : 'N/A';
+            els.memBar.style.strokeDashoffset = (CIRC * (1 - memPct / 100)).toFixed(2);
+        }, 1000);
+
+        function formatInlineMarkdown(text) {
+            let out = escHtml(text);
+            out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            out = out.replace(/\*(.+?)\*/g, '<em>$1</em>');
+            out = out.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
+            return out;
+        }
+
+        function renderSimpleMarkdownToHtml(md) {
+            const lines = md.split('\n');
+            let html = '';
+            let inUl = false;
+            let inOl = false;
+
+            const closeLists = () => {
+                if (inUl) { html += '</ul>'; inUl = false; }
+                if (inOl) { html += '</ol>'; inOl = false; }
+            };
+
+            for (const line of lines) {
+                const t = line.trim();
+                if (!t) { closeLists(); continue; }
+                if (t.startsWith('### ')) { closeLists(); html += `<div class="md-h md-h3">${formatInlineMarkdown(t.slice(4))}</div>`; continue; }
+                if (t.startsWith('## '))  { closeLists(); html += `<div class="md-h md-h2">${formatInlineMarkdown(t.slice(3))}</div>`; continue; }
+                if (t.startsWith('# '))   { closeLists(); html += `<div class="md-h md-h1">${formatInlineMarkdown(t.slice(2))}</div>`; continue; }
+
+                const ul = t.match(/^[-*]\s+(.*)$/);
+                if (ul) {
+                    if (!inUl) { closeLists(); html += '<ul class="md-ul">'; inUl = true; }
+                    html += `<li class="md-li">${formatInlineMarkdown(ul[1])}</li>`;
+                    continue;
+                }
+
+                const ol = t.match(/^\d+\.\s+(.*)$/);
+                if (ol) {
+                    if (!inOl) { closeLists(); html += '<ol class="md-ol">'; inOl = true; }
+                    html += `<li class="md-li">${formatInlineMarkdown(ol[1])}</li>`;
+                    continue;
+                }
+
+                closeLists();
+                html += `<p class="md-p">${formatInlineMarkdown(line)}</p>`;
+            }
+            closeLists();
+            return html;
+        }
+
+        function buildCodeBlockCard(lang, code, isOpenFence) {
+            const normLang = (lang || 'text').toLowerCase();
+            const card = document.createElement('div');
+            card.className = 'code-block-card';
+
+            const header = document.createElement('div');
+            header.className = 'code-block-header';
+            header.innerHTML = `<span class="code-lang">${escHtml(normLang)}${isOpenFence ? ' · streaming' : ''}</span>`;
+
+            const tabs = document.createElement('div');
+            tabs.className = 'code-tabs';
+            const codeTab = document.createElement('button');
+            codeTab.type = 'button';
+            codeTab.className = 'code-tab-btn active';
+            codeTab.textContent = 'Code';
+            const previewTab = document.createElement('button');
+            previewTab.type = 'button';
+            previewTab.className = 'code-tab-btn';
+            previewTab.textContent = 'Preview';
+            tabs.append(codeTab, previewTab);
+            header.appendChild(tabs);
+            card.appendChild(header);
+
+            const body = document.createElement('div');
+            const pre = document.createElement('pre');
+            pre.className = 'code-pre';
+            pre.textContent = code;
+            const iframe = document.createElement('iframe');
+            iframe.className = 'code-preview-frame';
+            iframe.sandbox = 'allow-scripts';
+            iframe.style.display = 'none';
+            body.append(pre, iframe);
+            card.appendChild(body);
+
+            codeTab.onclick = () => { codeTab.classList.add('active'); previewTab.classList.remove('active'); pre.style.display = 'block'; iframe.style.display = 'none'; };
+            previewTab.onclick = () => {
+                previewTab.classList.add('active'); codeTab.classList.remove('active'); pre.style.display = 'none'; iframe.style.display = 'block';
+                const isHtml = normLang === 'html' || normLang === 'htm' || normLang === 'svg' || /<(html|body|svg)[\s>]/i.test(code);
+                const isMd = normLang === 'markdown' || normLang === 'md';
+                iframe.srcdoc = isHtml
+                    ? code
+                    : `<!DOCTYPE html><html><head><style>body{font-family:system-ui,sans-serif;padding:14px;line-height:1.5;color:#0f172a;}pre{background:#f1f5f9;padding:10px;border-radius:6px;overflow:auto;}</style></head><body>${
+                        isMd ? renderSimpleMarkdownToHtml(code) : `<pre>${escHtml(code)}</pre>`
+                    }</body></html>`;
+            };
+            return card;
+        }
+
+        function renderMarkdownInto(container, markdownText) {
+            const activePreviewIndex = Array.from(container.querySelectorAll('.code-block-card')).findIndex(card => {
+                const frame = card.querySelector('.code-preview-frame');
+                return frame && frame.style.display !== 'none';
+            });
+
+            container.innerHTML = '';
+            const fenceRegex = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g;
+            let lastIndex = 0;
+            let match;
+            let cardIndex = 0;
+
+            const appendProse = (segment) => {
+                if (!segment.trim()) return;
+                const holder = document.createElement('div');
+                holder.innerHTML = renderSimpleMarkdownToHtml(segment);
+                while (holder.firstChild) container.appendChild(holder.firstChild);
+            };
+
+            const attachCard = (lang, code, isOpenFence) => {
+                const card = buildCodeBlockCard(lang, code, isOpenFence);
+                if (cardIndex === activePreviewIndex) card.querySelectorAll('.code-tab-btn')[1]?.click();
+                cardIndex++;
+                container.appendChild(card);
+            };
+
+            while ((match = fenceRegex.exec(markdownText)) !== null) {
+                appendProse(markdownText.slice(lastIndex, match.index));
+                attachCard(match[1], match[2], false);
+                lastIndex = fenceRegex.lastIndex;
+            }
+
+            const tail = markdownText.slice(lastIndex);
+            const openMatch = tail.match(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*)$/);
+            if (openMatch) {
+                appendProse(tail.slice(0, openMatch.index));
+                attachCard(openMatch[1], openMatch[2], true);
+            } else {
+                appendProse(tail);
+            }
+        }
+
+        function makeCacheKey(prompt) {
+            return `${SMALLEST_QWEN_MODEL.id}::${prompt.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+        }
+
+        function makeChatId(role) {
+            return `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        function showThinking(bubble) {
+            bubble.innerHTML = `<span class="thinking-indicator"><span class="thinking-dot"></span><span>Thinking...</span></span>`;
+        }
+
+        function appendMessage(role, text, opts = {}) {
+            if (els.emptyState) els.emptyState.style.display = 'none';
+            const chatId = opts.id || makeChatId(role);
+            const wrap = document.createElement('div');
+            wrap.className = `message ${role}`;
+            wrap.dataset.role = role;
+            wrap.dataset.chatId = chatId;
+            wrap.dataset.text = text;
+            if (opts.prompt) wrap.dataset.prompt = opts.prompt;
+            if (opts.userChatId) wrap.dataset.userChatId = opts.userChatId;
+
+            const bubble = document.createElement('div');
+            bubble.className = 'message-bubble';
+            if (opts.thinking) showThinking(bubble);
+            else if (role === 'assistant') renderMarkdownInto(bubble, text);
+            else bubble.textContent = text;
+            wrap.appendChild(bubble);
+
+            const meta = document.createElement('div');
+            meta.className = 'message-meta';
+            meta.innerHTML = `<span>${new Date(opts.timestamp || Date.now()).toLocaleTimeString()}</span>`;
+            if (opts.cached) meta.innerHTML += `<span class="cached-badge">IndexedDB</span>`;
+
+            if (role === 'assistant') {
+                const promptText = opts.prompt || wrap.dataset.prompt || '';
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'msg-action-btn';
+                copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span>`;
+                copyBtn.onclick = () => {
+                    navigator.clipboard.writeText(wrap.dataset.text || bubble.textContent);
+                    copyBtn.querySelector('span').textContent = 'Copied';
+                    setTimeout(() => copyBtn.querySelector('span').textContent = 'Copy', 1200);
+                };
+
+                const redoBtn = document.createElement('button');
+                redoBtn.type = 'button';
+                redoBtn.className = 'msg-action-btn';
+                redoBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>Redo</span>`;
+                redoBtn.onclick = () => redoQuery(promptText, wrap);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = 'msg-action-btn delete-btn';
+                deleteBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>Delete</span>`;
+                deleteBtn.onclick = () => deletePromptAndQuestion(promptText, wrap);
+
+                meta.append(copyBtn, redoBtn, deleteBtn);
+            }
+
+            wrap.appendChild(meta);
+            els.chatMessages.appendChild(wrap);
+            scrollChatToBottom();
+            return { wrap, bubble, chatId };
+        }
+
+        async function deletePromptAndQuestion(prompt, assistantWrap) {
+            if (app.isGenerating) return;
+            const resolvedPrompt = prompt || assistantWrap.dataset.prompt || '';
+            const assistantChatId = assistantWrap.dataset.chatId;
+            const prevEl = assistantWrap.previousElementSibling;
+            const pairedUserWrap = (prevEl && prevEl.dataset.role === 'user') ? prevEl : null;
+            const userChatId = assistantWrap.dataset.userChatId || pairedUserWrap?.dataset.chatId;
+
+            if (assistantChatId) await aiWebDB.delete('chat', assistantChatId);
+            if (userChatId) await aiWebDB.delete('chat', userChatId);
+            if (resolvedPrompt) await aiWebDB.delete('prompts', makeCacheKey(resolvedPrompt));
+
+            if (pairedUserWrap) pairedUserWrap.remove();
+            assistantWrap.remove();
+            showEmptyStateIfNeeded();
+            await refreshStorageCounts();
+            log('warn', `Deleted prompt & question from IndexedDB: "${resolvedPrompt.slice(0, 48)}"`);
+        }
+
+        async function runQwenStream(prompt, bubble, wrap, forceRegenerate = false) {
+            const key = makeCacheKey(prompt);
+            if (!forceRegenerate) {
+                const cached = await aiWebDB.get('prompts', key);
+                if (cached?.response) {
+                    wrap.dataset.text = cached.response;
+                    wrap.dataset.prompt = prompt;
+                    renderMarkdownInto(bubble, cached.response);
+                    scrollChatToBottom();
+                    log('success', `Re-served query from IndexedDB: "${prompt.slice(0, 48)}"`);
+                    return cached.response;
+                }
+            }
+            if (!app.engine) throw new Error('Qwen2.5 0.5B engine not ready yet.');
+
+            app.isGenerating = true;
+            app.stopRequested = false;
+            els.generateBtn.disabled = true;
+            els.stopBtn.disabled = false;
+            setStatus('loading', 'Generating with Qwen2.5 0.5B...');
+
+            const start = Date.now();
+            let fullText = '';
+            let tokenCount = 0;
+
+            try {
+                const chunks = await app.engine.chat.completions.create({
+                    messages: [
+                        { role: 'system', content: app.systemPrompt },
+                        { role: 'user', content: prompt }
+                    ],
+                    temperature: parseFloat(els.temperature.value),
+                    max_tokens: parseInt(els.maxTokens.value, 10),
+                    top_p: parseFloat(els.topP.value),
+                    repetition_penalty: parseFloat(els.repPenalty.value),
+                    stream: true
+                });
+
+                for await (const chunk of chunks) {
+                    if (app.stopRequested) break;
+                    const delta = chunk.choices?.[0]?.delta?.content || '';
+                    if (delta) {
+                        fullText += delta;
+                        tokenCount++;
+                        renderMarkdownInto(bubble, fullText);
+                        scrollChatToBottom();
+                    }
+                }
+
+                const output = fullText.trim() || '(Stopped)';
+                wrap.dataset.text = output;
+                wrap.dataset.prompt = prompt;
+                renderMarkdownInto(bubble, output);
+                scrollChatToBottom();
+
+                await aiWebDB.put('prompts', { key, modelId: SMALLEST_QWEN_MODEL.id, prompt, response: output, timestamp: Date.now() });
+
+                const elapsed = (Date.now() - start) / 1000;
+                const tps = (Math.max(1, tokenCount) / Math.max(elapsed, 0.01)).toFixed(1);
+                app.totalGenerations++;
+                app.generationTimes.push(elapsed);
+                await aiWebDB.put('stats', { key: 'summary', totalGenerations: app.totalGenerations, generationTimes: app.generationTimes });
+
+                document.getElementById('stat-generations').textContent = app.totalGenerations;
+                document.getElementById('stat-avg-time').textContent = `${(app.generationTimes.reduce((a, b) => a + b, 0) / app.generationTimes.length).toFixed(2)}s`;
+                await refreshStorageCounts();
+                document.getElementById('progress-speed').textContent = `${tps} t/s`;
+                document.getElementById('progress-time').textContent = `${elapsed.toFixed(2)}s`;
+                document.getElementById('perf-value').textContent = `${tps} t/s`;
+                setStatus('ready', `Completed in ${elapsed.toFixed(2)}s (${tps} tok/s)`);
+                return output;
+            } finally {
+                app.isGenerating = false;
+                els.generateBtn.disabled = false;
+                els.stopBtn.disabled = true;
+            }
+        }
+
+        async function redoQuery(prompt, oldWrap) {
+            if (!prompt || app.isGenerating) return;
+            const oldChatId = oldWrap.dataset.chatId;
+            const prevEl = oldWrap.previousElementSibling;
+            const oldUserWrap = (prevEl && prevEl.dataset.role === 'user') ? prevEl : null;
+            const oldUserId = oldWrap.dataset.userChatId || oldUserWrap?.dataset.chatId || makeChatId('user');
+
+            if (oldUserWrap) oldUserWrap.remove();
+            oldWrap.remove();
+            log('info', `Redoing turn and re-saving question + answer in IndexedDB: "${prompt.slice(0, 48)}"`);
+
+            const userTs = Date.now();
+            const userMsg = appendMessage('user', prompt, { id: oldUserId, timestamp: userTs });
+            await aiWebDB.put('chat', { id: userMsg.chatId, role: 'user', text: prompt, timestamp: userTs });
+
+            const { wrap, bubble, chatId } = appendMessage('assistant', '', {
+                id: oldChatId, timestamp: userTs + 1, prompt, userChatId: userMsg.chatId, thinking: true
+            });
+            scrollChatToBottom();
+
+            try {
+                const updated = await runQwenStream(prompt, bubble, wrap, true);
+                await aiWebDB.put('chat', { id: chatId, role: 'assistant', text: updated, prompt, cached: false, timestamp: userTs + 1 });
+            } catch (err) {
+                bubble.textContent = `Error: ${err.message}`;
+                setStatus('error', err.message);
+            }
+        }
+
+        async function sendMessage() {
+            const prompt = els.inputText.value.trim();
+            if (!prompt || app.isGenerating) return;
+            els.inputText.value = '';
+            els.inputText.style.height = '44px';
+
+            const now = Date.now();
+            const userMsg = appendMessage('user', prompt, { timestamp: now });
+            await aiWebDB.put('chat', { id: userMsg.chatId, role: 'user', text: prompt, timestamp: now });
+
+            const key = makeCacheKey(prompt);
+            const cached = await aiWebDB.get('prompts', key);
+            const { wrap, bubble, chatId } = appendMessage('assistant', cached?.response || '', {
+                timestamp: Date.now(), cached: Boolean(cached?.response), prompt, userChatId: userMsg.chatId, thinking: !cached?.response
+            });
+            scrollChatToBottom();
+
+            try {
+                const output = await runQwenStream(prompt, bubble, wrap, false);
+                await aiWebDB.put('chat', { id: chatId, role: 'assistant', text: output, prompt, cached: Boolean(cached?.response), timestamp: Date.now() });
+                await refreshStorageCounts();
+            } catch (err) {
+                bubble.textContent = `Error: ${err.message}`;
+                setStatus('error', err.message);
+            }
+        }
+
+        async function updateSearchResults(query) {
+            const q = query.trim().toLowerCase();
+            if (!q) {
+                els.searchResults.classList.remove('open');
+                els.chatMessages.querySelectorAll('.message').forEach(m => m.classList.remove('hidden-by-filter'));
+                return;
+            }
+            const allPrompts = await aiWebDB.getAll('prompts');
+            const matches = allPrompts.filter(item => (item.prompt || '').toLowerCase().includes(q) || (item.response || '').toLowerCase().includes(q));
+            els.searchResults.innerHTML = matches.length
+                ? ''
+                : `<div class="search-result-item"><div class="search-result-meta">No cached queries match "${escHtml(query)}"</div></div>`;
+            matches.slice(0, 12).forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'search-result-item';
+                row.innerHTML = `<div class="search-result-q">${escHtml(item.prompt)}</div><div class="search-result-meta">Click to re-serve from IndexedDB</div>`;
+                row.onclick = async () => {
+                    els.searchResults.classList.remove('open');
+                    const now = Date.now();
+                    const u = appendMessage('user', item.prompt, { timestamp: now });
+                    await aiWebDB.put('chat', { id: u.chatId, role: 'user', text: item.prompt, timestamp: now });
+                    const a = appendMessage('assistant', item.response, { timestamp: now + 1, cached: true, prompt: item.prompt, userChatId: u.chatId });
+                    await aiWebDB.put('chat', { id: a.chatId, role: 'assistant', text: item.response, prompt: item.prompt, cached: true, timestamp: now + 1 });
+                    await refreshStorageCounts();
+                };
+                els.searchResults.appendChild(row);
+            });
+            els.searchResults.classList.add('open');
+            els.chatMessages.querySelectorAll('.message').forEach(m => {
+                const txt = (m.dataset.text || m.textContent || '').toLowerCase();
+                m.classList.toggle('hidden-by-filter', !txt.includes(q));
+            });
+        }
+
+        async function wipeIndexedDBTables({ chat = false, prompts = false, scripts = false }) {
+            const targets = [chat && 'chat', prompts && 'prompts', scripts && 'scripts'].filter(Boolean);
+            if (!targets.length || !window.confirm(`Wipe IndexedDB table(s): ${targets.join(', ')}?`)) return;
+            for (const store of targets) await aiWebDB.clear(store);
+            if (chat) { els.chatMessages.innerHTML = ''; showEmptyStateIfNeeded(); }
+            await refreshStorageCounts();
+            log('warn', `Wiped IndexedDB table(s): ${targets.join(', ')}.`);
+        }
+
+        async function autoBootQwen() {
+            if (!('gpu' in navigator)) {
+                setStatus('error', 'WebGPU unavailable — Qwen2.5 0.5B WebLLM requires WebGPU.');
+                return;
+            }
+            const start = Date.now();
+            setStatus('loading', `Loading WebLLM script from IndexedDB cache & booting ${SMALLEST_QWEN_MODEL.name}...`);
+            document.getElementById('model-value').textContent = SMALLEST_QWEN_MODEL.name;
+            document.getElementById('stat-model').textContent = SMALLEST_QWEN_MODEL.name;
+
+            try {
+                let loaded;
+                try {
+                    loaded = await loadScriptModuleFromIndexedDB(WEBLLM_CDN_URL);
+                } catch (cacheErr) {
+                    log('warn', `IndexedDB script load fell back to direct ESM import: ${cacheErr.message}`);
+                    loaded = { mod: await import(WEBLLM_CDN_URL), fromCache: false };
+                }
+
+                app.webllm = loaded.mod;
+                document.getElementById('script-cache-source').textContent = loaded.fromCache ? 'IndexedDB' : 'CDN→IDB';
+                log(loaded.fromCache ? 'success' : 'info', `WebLLM script loaded from ${loaded.fromCache ? 'IndexedDB cache' : 'CDN (now cached in IndexedDB)'}.`);
+                await refreshStorageCounts();
+
+                app.engine = await app.webllm.CreateMLCEngine(SMALLEST_QWEN_MODEL.id, {
+                    initProgressCallback: (report) => {
+                        const pct = Math.round((report.progress || 0) * 100);
+                        document.getElementById('progress-fill').style.width = `${pct}%`;
+                        document.getElementById('progress-percent').textContent = `${pct}%`;
+                        if (report.text) document.getElementById('progress-label').textContent = report.text;
+                    }
+                });
+
+                const elapsed = ((Date.now() - start) / 1000).toFixed(2);
+                document.getElementById('progress-time').textContent = `${elapsed}s`;
+                document.getElementById('progress-size').textContent = navigator.onLine ? 'Cached' : 'Offline';
+                document.getElementById('mode-value').textContent = navigator.onLine ? 'WEBGPU-CACHED' : 'OFFLINE';
+                setStatus('ready', `${SMALLEST_QWEN_MODEL.name} ready in ${elapsed}s`);
+                els.generateBtn.disabled = false;
+            } catch (err) {
+                setStatus('error', `Auto-load failed: ${err.message}`);
+            }
+        }
+
+        async function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            await aiWebDB.put('settings', { key: 'theme', value: theme });
+        }
+
+        els.themeToggle.onclick = () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        els.consoleToggle.onclick = async () => {
+            const open = els.console.classList.toggle('open');
+            els.content.classList.toggle('console-open', open);
+            els.consoleToggle.classList.toggle('active', open);
+            await aiWebDB.put('settings', { key: 'consoleOpen', value: open });
+        };
+
+        els.wipeChatBtn.onclick = () => wipeIndexedDBTables({ chat: true });
+        els.wipePromptsBtn.onclick = () => wipeIndexedDBTables({ prompts: true });
+        els.wipeScriptsBtn.onclick = () => wipeIndexedDBTables({ scripts: true });
+        els.wipeBothBtn.onclick = () => wipeIndexedDBTables({ chat: true, prompts: true });
+
+        els.logFilters.addEventListener('click', (e) => {
+            const btn = e.target.closest('.log-filter-btn');
+            if (!btn) return;
+            const lvl = btn.dataset.level;
+            if (lvl === 'all') app.activeLogLevels = new Set(['info', 'success', 'warn', 'error', 'debug']);
+            else if (app.activeLogLevels.has(lvl)) app.activeLogLevels.delete(lvl);
+            else app.activeLogLevels.add(lvl);
+            applyLogFilters();
+        });
+
+        els.chatSearch.addEventListener('input', (e) => updateSearchResults(e.target.value));
+        els.chatSearchClear.addEventListener('click', () => { els.chatSearch.value = ''; updateSearchResults(''); });
+
+        els.generateBtn.onclick = sendMessage;
+        els.stopBtn.onclick = () => { app.stopRequested = true; };
+        els.clearBtn.onclick = async () => { await aiWebDB.clear('chat'); els.chatMessages.innerHTML = ''; showEmptyStateIfNeeded(); await refreshStorageCounts(); };
+        els.inputText.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+        els.inputText.oninput = () => { els.inputText.style.height = 'auto'; els.inputText.style.height = Math.min(els.inputText.scrollHeight, 160) + 'px'; };
+        document.getElementById('clear-console').onclick = () => { els.logsList.innerHTML = ''; };
+        document.getElementById('auto-scroll').onclick = (e) => { app.autoScroll = !app.autoScroll; e.target.textContent = app.autoScroll ? 'Auto↓' : 'Auto-'; };
+
+        const sliders = [
+            [els.temperature, els.tempValue, 'temperature'],
+            [els.maxTokens, els.tokensValue, 'maxTokens'],
+            [els.topP, els.toppValue, 'topP'],
+            [els.repPenalty, els.repValue, 'repPenalty']
+        ];
+        sliders.forEach(([inp, lbl, key]) => inp.oninput = async () => { lbl.textContent = inp.value; await aiWebDB.put('settings', { key, value: inp.value }); });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === '.') { e.preventDefault(); app.stopRequested = true; }
+            else if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); els.consoleToggle.click(); }
+            else if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); els.inputText.value = ''; }
+        });
+
+        async function init() {
+            await aiWebDB.open();
+            els.console.classList.add('open');
+            els.content.classList.add('console-open');
+            els.consoleToggle.classList.add('active');
+
+            const theme = (await aiWebDB.get('settings', 'theme'))?.value || 'dark';
+            await applyTheme(theme);
+
+            const stats = await aiWebDB.get('stats', 'summary');
+            if (stats) {
+                app.totalGenerations = stats.totalGenerations || 0;
+                app.generationTimes = stats.generationTimes || [];
+                document.getElementById('stat-generations').textContent = app.totalGenerations;
+                if (app.generationTimes.length) document.getElementById('stat-avg-time').textContent = `${(app.generationTimes.reduce((a, b) => a + b, 0) / app.generationTimes.length).toFixed(2)}s`;
+            }
+            await refreshStorageCounts();
+
+            const history = await aiWebDB.getAll('chat');
+            history
+                .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+                .forEach(m => appendMessage(m.role, m.text, { id: m.id, timestamp: m.timestamp, cached: m.cached, prompt: m.prompt }));
+
+            await autoBootQwen();
+        }
+
+        init();
+    </script>
+</body>
+</html>
