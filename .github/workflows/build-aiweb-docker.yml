@@ -1,0 +1,106 @@
+name: Build & Release AIWeb Coterminal Docker Image
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+    paths:
+      - "AIWeb.html"
+      - "scripts/build_aiweb.sh"
+      - ".github/workflows/build-aiweb-docker.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish (e.g. v1.0.0)"
+        required: false
+        default: ""
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/aiweb-coterminal
+  LOCAL_IMAGE_TAG: aiweb-coterminal:latest
+  TAR_NAME: aiweb-coterminal-3013.tar
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run build script to generate coterminal AIWeb & Docker context
+        run: |
+          chmod +x scripts/build_aiweb.sh
+          ./scripts/build_aiweb.sh
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local Docker image for Portainer archive export
+        uses: docker/build-push-action@v7
+        with:
+          context: ./docker-build
+          load: true
+          tags: |
+            ${{ env.LOCAL_IMAGE_TAG }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Export Docker image to Portainer-importable .tar
+        run: |
+          mkdir -p ./release-assets
+          docker save -o "./release-assets/${TAR_NAME}" \
+            "${LOCAL_IMAGE_TAG}" \
+            "${REGISTRY}/${IMAGE_NAME}:latest"
+          sha256sum "./release-assets/${TAR_NAME}" > "./release-assets/${TAR_NAME}.sha256"
+          ls -lh ./release-assets
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image to ghcr.io
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push "${REGISTRY}/${IMAGE_NAME}:latest"
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "${INPUT_TAG:-}" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="docker-${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+
+      - name: Publish GitHub Release with Portainer Docker .tar
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: "AIWeb Coterminal Docker (${{ steps.tag.outputs.tag }})"
+          generate_release_notes: true
+          files: |
+            ./release-assets/${{ env.TAR_NAME }}
+            ./release-assets/${{ env.TAR_NAME }}.sha256
+          body: |
+            Portainer-importable Docker image archive for **AIWeb Coterminal** (port `3013`).
+
+            ### Import into Portainer
+            1. Download `${{ env.TAR_NAME }}` from this release.
+            2. In Portainer, go to **Images → Import** and upload `${{ env.TAR_NAME }}`.
+            3. Deploy the stack using `docker-compose.yml` with `pull_policy: never` (or `if_not_present`).
+
+            Optional registry tag: `ghcr.io/${{ env.IMAGE_NAME }}:latest`
